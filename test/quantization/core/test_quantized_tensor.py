@@ -582,6 +582,16 @@ class TestQuantizedTensor(TestCase):
         with self.assertRaisesRegex(ValueError, "input tensor is empty and has no data"):
             torch.choose_qparams_optimized(torch.tensor([]), numel=0, n_bins=200, ratio=0.16, bit_width=8)
 
+        for x in (
+            torch.tensor([1.0, 1.0, 1.000001, 1.000001]),
+            torch.tensor([0.999995, 0.999995, 1.000005, 1.000005]),
+            torch.tensor([-1.000001, -1.000001, -0.999994, -0.999994]),
+            torch.tensor([0.0, 1.4e-45]),
+        ):
+            xmax, xmin = torch.choose_qparams_optimized(x, numel=x.numel(), n_bins=200, ratio=0.16, bit_width=2)
+            self.assertEqual(xmin.item(), x.min().item())
+            self.assertEqual(xmax.item(), x.max().item())
+
     def _test_pickle_checkpoint_qtensor(self, device):
         with TemporaryFileName() as fname:
             class M(torch.jit.ScriptModule):

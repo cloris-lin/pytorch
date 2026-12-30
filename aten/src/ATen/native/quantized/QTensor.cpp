@@ -371,12 +371,14 @@ std::tuple<Tensor, Tensor> choose_qparams_optimized(
 
   float thr = min_bins * stepsize;
   while (cur_min + thr < cur_max) {
+    float next_min = cur_min + stepsize;
+    float next_max = cur_max - stepsize;
     // move left
     float loss1 = calculate_quant_loss(
-        input, numel, cur_min + stepsize, cur_max, q_input.data(), bit_width);
+        input, numel, next_min, cur_max, q_input.data(), bit_width);
     // move right
     float loss2 = calculate_quant_loss(
-        input, numel, cur_min, cur_max - stepsize, q_input.data(), bit_width);
+        input, numel, cur_min, next_max, q_input.data(), bit_width);
     if (cur_loss < loss1 && cur_loss < loss2 && cur_loss < best_loss) {
       // found a local optima
       best_loss = cur_loss;
@@ -384,10 +386,16 @@ std::tuple<Tensor, Tensor> choose_qparams_optimized(
       xmax = cur_max;
     }
     if (loss1 < loss2) {
-      cur_min = cur_min + stepsize;
+      if (next_min == cur_min) {
+        break;
+      }
+      cur_min = next_min;
       cur_loss = loss1;
     } else {
-      cur_max = cur_max - stepsize;
+      if (next_max == cur_max) {
+        break;
+      }
+      cur_max = next_max;
       cur_loss = loss2;
     }
   }
